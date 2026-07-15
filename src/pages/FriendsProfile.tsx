@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Search } from 'lucide-react';
 import LogoSocialityDesktop from '../assets/Design System/LogoSociality-Desktop.png';
@@ -45,7 +45,7 @@ const FriendsProfile = () => {
   const location = useLocation();
   const { username } = useParams();
   const locationState = location.state as FriendProfileLocationState | undefined;
-  const currentUser = useMemo(() => getCurrentUser(), []);
+  const currentUser = getCurrentUser();
   const isLoggedIn = Boolean(currentUser);
 
   const [loadedProfileUser, setLoadedProfileUser] = useState<SearchUserResult | null>(
@@ -73,6 +73,8 @@ const FriendsProfile = () => {
     locationState?.profileUser?.followersCount ?? 0
   );
   const activeProfileUsername = profileUser?.username || username || '';
+  const currentUserName = profileUser?.name || 'Friend';
+  const currentUsername = profileUser?.username || username || 'friend';
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [searchResults, setSearchResults] = useState<SearchUserResult[]>([]);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -81,8 +83,12 @@ const FriendsProfile = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isBottomNavVisible, setIsBottomNavVisible] = useState(true);
+  const [isSharePopoverOpen, setIsSharePopoverOpen] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const lastScrollYRef = useRef(0);
   const pendingSaveRequestsRef = useRef<Record<number, boolean>>({});
+  const shareButtonRef = useRef<HTMLButtonElement | null>(null);
+  const sharePopoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!currentUser) {
@@ -107,6 +113,123 @@ const FriendsProfile = () => {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, [isBottomNavVisible]);
+
+  const getShareUrl = () => {
+    if (typeof window === 'undefined') {
+      return '';
+    }
+
+    return window.location.href;
+  };
+
+  const copyTextToClipboard = async (text: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // fall back below
+      }
+    }
+
+    if (typeof document !== 'undefined') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        const didCopy = document.execCommand('copy');
+        return Boolean(didCopy);
+      } catch {
+        return false;
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    return false;
+  };
+
+  const handleCopyProfileLink = async (event?: ReactMouseEvent<HTMLButtonElement>) => {
+    event?.stopPropagation();
+
+    const shareUrl = getShareUrl();
+
+    if (!shareUrl) {
+      return;
+    }
+
+    const didCopy = await copyTextToClipboard(shareUrl);
+    setShareFeedback(didCopy ? 'Link copied' : 'Copy failed');
+  };
+
+  const handleShareProfile = async (event?: ReactMouseEvent<HTMLButtonElement>) => {
+    event?.stopPropagation();
+
+    const shareUrl = getShareUrl();
+
+    if (!shareUrl) {
+      return;
+    }
+
+    if (typeof navigator !== 'undefined' && 'share' in navigator) {
+      try {
+        await navigator.share({
+          title: 'NexConnect',
+          text: currentUserName
+            ? `Check ${currentUserName} on NexConnect`
+            : 'Check this profile on NexConnect',
+          url: shareUrl,
+        });
+        setShareFeedback('Shared');
+      } catch {
+        const didCopy = await copyTextToClipboard(shareUrl);
+        setShareFeedback(didCopy ? 'Link copied' : 'Copy failed');
+      }
+    } else {
+      const didCopy = await copyTextToClipboard(shareUrl);
+      setShareFeedback(didCopy ? 'Link copied' : 'Copy failed');
+    }
+  };
+
+  const toggleSharePopover = () => {
+    setIsSharePopoverOpen((current) => !current);
+    setShareFeedback(null);
+  };
+
+  useEffect(() => {
+    if (!isSharePopoverOpen) {
+      return;
+    }
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (sharePopoverRef.current?.contains(target) || shareButtonRef.current?.contains(target)) {
+        return;
+      }
+
+      setIsSharePopoverOpen(false);
+      setShareFeedback(null);
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+    };
+  }, [isSharePopoverOpen]);
+
+  useEffect(() => {
+    if (!shareFeedback) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => setShareFeedback(null), 1800);
+    return () => window.clearTimeout(timeoutId);
+  }, [shareFeedback]);
 
   useEffect(() => {
     if (!username) {
@@ -477,11 +600,6 @@ const FriendsProfile = () => {
     navigate('/profile');
   };
 
-  const currentUserName = useMemo(() => profileUser?.name || 'Friend', [profileUser]);
-  const currentUsername = useMemo(
-    () => profileUser?.username || username || 'friend',
-    [profileUser, username]
-  );
   const profileStats = useMemo(
     () => ({
       postsCount: profileUser?.postsCount ?? 0,
@@ -778,7 +896,7 @@ const FriendsProfile = () => {
 
       <main className="mx-auto flex min-h-[calc(100vh-80px)] max-w-[1440px] flex-col items-center justify-start px-6 pb-[140px] pt-[40px] lg:px-10">
         <section className="flex w-full max-w-[812px] flex-col items-start gap-[24px]">
-          <div className="flex w-full items-center justify-between gap-[20px] bg-black px-[4px] py-[8px]">
+          <div className="flex w-full flex-col gap-[12px] bg-black px-[4px] py-[8px] sm:flex-row sm:items-center sm:justify-between sm:gap-[20px]">
             <div className="flex items-center gap-[20px]">
               <div className="flex h-[64px] w-[64px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#6936F2] to-[#B41759] text-[20px] font-[700] text-[#FDFDFD]">
                 {profileUser?.avatarUrl ? (
@@ -810,11 +928,11 @@ const FriendsProfile = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-[12px]">
+            <div className="flex w-full items-center gap-[12px] sm:w-auto">
               <button
                 type="button"
                 onClick={handleFollowToggle}
-                className={`flex h-[48px] min-w-[135px] items-center justify-center gap-[8px] rounded-full border border-[#181D27] px-[16px] text-[16px] font-[700] leading-[30px] tracking-[-0.02em] transition ${
+                className={`flex h-[48px] flex-1 items-center justify-center gap-[8px] rounded-full border border-[#181D27] px-[16px] text-[16px] font-[700] leading-[30px] tracking-[-0.02em] transition sm:min-w-[135px] sm:flex-none ${
                   isFollowing
                     ? 'bg-transparent text-[#FDFDFD] hover:bg-[#0A0D12]'
                     : 'bg-[#6936F2] text-[#FDFDFD] hover:bg-[#7F51F9]'
@@ -830,9 +948,49 @@ const FriendsProfile = () => {
                 )}
               </button>
 
-              <button className="flex h-[48px] w-[48px] items-center justify-center rounded-full border border-[#181D27] bg-transparent transition hover:bg-[#0A0D12]">
-                <img src={ShareIcon} alt="Share" className="h-[20px] w-[20px]" />
-              </button>
+              <div className="relative overflow-visible" data-share-popover>
+                <button
+                  ref={shareButtonRef}
+                  type="button"
+                  onClick={toggleSharePopover}
+                  aria-expanded={isSharePopoverOpen}
+                  className="group/share flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full border border-[#181D27] bg-transparent transition hover:bg-[#0A0D12]"
+                >
+                  <img
+                    src={ShareIcon}
+                    alt="Share"
+                    className="h-[20px] w-[20px] transition-all duration-200 group-hover/share:scale-[1.06] group-hover/share:drop-shadow-[0_0_14px_rgba(125,211,252,0.7)]"
+                  />
+                </button>
+
+                {isSharePopoverOpen ? (
+                  <div className="absolute bottom-full left-[-96px] z-[80] min-w-[160px] rounded-[16px] border border-[#181D27] bg-[#0A0D12] p-[8px] shadow-[0_20px_50px_rgba(0,0,0,0.45)] sm:bottom-auto sm:left-0 sm:top-[calc(100%+8px)]">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        void handleCopyProfileLink(event);
+                      }}
+                      className="flex w-full items-center rounded-[10px] px-[10px] py-[8px] text-left text-[14px] font-[500] leading-[20px] text-[#FDFDFD] transition hover:text-[#7F51F9]"
+                    >
+                      Copy link
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        void handleShareProfile(event);
+                      }}
+                      className="mt-[4px] flex w-full items-center rounded-[10px] px-[10px] py-[8px] text-left text-[14px] font-[500] leading-[20px] text-[#FDFDFD] transition hover:text-[#7F51F9]"
+                    >
+                      Share
+                    </button>
+                    {shareFeedback ? (
+                      <p className="mt-[6px] px-[10px] text-[12px] font-[500] text-[#7DD3FC]">
+                        {shareFeedback}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </div>
           </div>
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Search } from 'lucide-react';
 import LogoSocialityDesktop from '../assets/Design System/LogoSociality-Desktop.png';
@@ -69,9 +69,13 @@ const Profile = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [hasLoadedPosts, setHasLoadedPosts] = useState(false);
   const [isBottomNavVisible, setIsBottomNavVisible] = useState(true);
+  const [isSharePopoverOpen, setIsSharePopoverOpen] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const lastScrollYRef = useRef(0);
   const hasLoadedPostsRef = useRef(false);
   const pendingRequestsRef = useRef<Record<number, boolean>>({});
+  const shareButtonRef = useRef<HTMLButtonElement | null>(null);
+  const sharePopoverRef = useRef<HTMLDivElement | null>(null);
   const isLoggedIn = Boolean(currentUser);
 
   useEffect(() => {
@@ -96,6 +100,123 @@ const Profile = () => {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, [isBottomNavVisible]);
+
+  const getShareUrl = () => {
+    if (typeof window === 'undefined') {
+      return '';
+    }
+
+    return window.location.href;
+  };
+
+  const copyTextToClipboard = async (text: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // fall back below
+      }
+    }
+
+    if (typeof document !== 'undefined') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        const didCopy = document.execCommand('copy');
+        return Boolean(didCopy);
+      } catch {
+        return false;
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    return false;
+  };
+
+  const handleCopyProfileLink = async (event?: ReactMouseEvent<HTMLButtonElement>) => {
+    event?.stopPropagation();
+
+    const shareUrl = getShareUrl();
+
+    if (!shareUrl) {
+      return;
+    }
+
+    const didCopy = await copyTextToClipboard(shareUrl);
+    setShareFeedback(didCopy ? 'Link copied' : 'Copy failed');
+  };
+
+  const handleShareProfile = async (event?: ReactMouseEvent<HTMLButtonElement>) => {
+    event?.stopPropagation();
+
+    const shareUrl = getShareUrl();
+
+    if (!shareUrl) {
+      return;
+    }
+
+    if (typeof navigator !== 'undefined' && 'share' in navigator) {
+      try {
+        await navigator.share({
+          title: 'NexConnect',
+          text: currentUser?.name
+            ? `Check ${currentUser.name} on NexConnect`
+            : 'Check this profile on NexConnect',
+          url: shareUrl,
+        });
+        setShareFeedback('Shared');
+      } catch {
+        const didCopy = await copyTextToClipboard(shareUrl);
+        setShareFeedback(didCopy ? 'Link copied' : 'Copy failed');
+      }
+    } else {
+      const didCopy = await copyTextToClipboard(shareUrl);
+      setShareFeedback(didCopy ? 'Link copied' : 'Copy failed');
+    }
+  };
+
+  const toggleSharePopover = () => {
+    setIsSharePopoverOpen((current) => !current);
+    setShareFeedback(null);
+  };
+
+  useEffect(() => {
+    if (!isSharePopoverOpen) {
+      return;
+    }
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (sharePopoverRef.current?.contains(target) || shareButtonRef.current?.contains(target)) {
+        return;
+      }
+
+      setIsSharePopoverOpen(false);
+      setShareFeedback(null);
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+    };
+  }, [isSharePopoverOpen]);
+
+  useEffect(() => {
+    if (!shareFeedback) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => setShareFeedback(null), 1800);
+    return () => window.clearTimeout(timeoutId);
+  }, [shareFeedback]);
 
   useEffect(() => {
     if (!searchQuery.trim()) {
@@ -956,7 +1077,7 @@ const Profile = () => {
 
       <main className="mx-auto flex min-h-[calc(100vh-80px)] max-w-[1440px] flex-col items-center justify-start px-6 pb-[140px] pt-[40px] lg:px-10">
         <section className="flex w-full max-w-[812px] flex-col items-start gap-[24px]">
-          <div className="flex w-full items-start justify-between gap-[16px] bg-black px-[4px] py-[8px]">
+          <div className="flex w-full flex-col gap-[12px] bg-black px-[4px] py-[8px] sm:flex-row sm:items-start sm:justify-between sm:gap-[16px]">
             <div className="flex flex-col items-start gap-[16px]">
               <div className="flex items-start gap-[20px]">
                 <img
@@ -990,17 +1111,57 @@ const Profile = () => {
               ) : null}
             </div>
 
-            <div className="flex items-center gap-[12px]">
+            <div className="flex w-full items-center gap-[12px] sm:w-auto">
               <button
                 type="button"
                 onClick={() => navigate('/update-profile')}
-                className="flex h-[48px] items-center justify-center rounded-full border border-[#181D27] bg-transparent px-[16px] text-[16px] font-[700] leading-[30px] tracking-[-0.02em] text-[#FDFDFD] transition hover:bg-[#0A0D12]"
+                className="flex h-[48px] flex-1 items-center justify-center rounded-full border border-[#181D27] bg-transparent px-[16px] text-[16px] font-[700] leading-[30px] tracking-[-0.02em] text-[#FDFDFD] transition hover:bg-[#0A0D12] sm:flex-none"
               >
                 Edit Profile
               </button>
-              <button className="flex h-[48px] w-[48px] items-center justify-center rounded-full border border-[#181D27] bg-transparent transition hover:bg-[#0A0D12]">
-                <img src={ShareIcon} alt="Share" className="h-[20px] w-[20px]" />
-              </button>
+              <div className="relative overflow-visible" data-share-popover>
+                <button
+                  ref={shareButtonRef}
+                  type="button"
+                  onClick={toggleSharePopover}
+                  aria-expanded={isSharePopoverOpen}
+                  className="group/share flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full border border-[#181D27] bg-transparent transition hover:bg-[#0A0D12]"
+                >
+                  <img
+                    src={ShareIcon}
+                    alt="Share"
+                    className="h-[20px] w-[20px] transition-all duration-200 group-hover/share:scale-[1.06] group-hover/share:drop-shadow-[0_0_14px_rgba(125,211,252,0.7)]"
+                  />
+                </button>
+
+                {isSharePopoverOpen ? (
+                  <div className="absolute bottom-full left-[-96px] z-[80] min-w-[160px] rounded-[16px] border border-[#181D27] bg-[#0A0D12] p-[8px] shadow-[0_20px_50px_rgba(0,0,0,0.45)] sm:bottom-auto sm:left-0 sm:top-[calc(100%+8px)]">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        void handleCopyProfileLink(event);
+                      }}
+                      className="flex w-full items-center rounded-[10px] px-[10px] py-[8px] text-left text-[14px] font-[500] leading-[20px] text-[#FDFDFD] transition hover:text-[#7F51F9]"
+                    >
+                      Copy link
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        void handleShareProfile(event);
+                      }}
+                      className="mt-[4px] flex w-full items-center rounded-[10px] px-[10px] py-[8px] text-left text-[14px] font-[500] leading-[20px] text-[#FDFDFD] transition hover:text-[#7F51F9]"
+                    >
+                      Share
+                    </button>
+                    {shareFeedback ? (
+                      <p className="mt-[6px] px-[10px] text-[12px] font-[500] text-[#7DD3FC]">
+                        {shareFeedback}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </div>
           </div>
 
