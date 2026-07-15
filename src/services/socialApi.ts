@@ -1757,11 +1757,14 @@ export const fetchMyPosts = async (): Promise<TimelinePost[]> => {
   return [];
 };
 
-const filterTimelinePostsForCurrentUser = (posts: TimelinePost[]): TimelinePost[] => {
+const filterTimelinePostsForCurrentUser = (
+  posts: TimelinePost[],
+  currentUserOverride?: { username?: string | null } | null
+): TimelinePost[] => {
   if (typeof window === 'undefined') return posts;
 
-  const currentUser = getCurrentUser();
-  if (!currentUser) return [];
+  const currentUser = currentUserOverride ?? getCurrentUser();
+  if (!currentUser) return posts;
 
   const currentUsername = currentUser.username?.trim().toLowerCase();
   const followedUsernames = new Set(
@@ -1796,7 +1799,12 @@ export const fetchTimelinePosts = async (): Promise<TimelinePost[]> => {
           return transformTimelinePost({}, index);
         });
 
-        return filterTimelinePostsForCurrentUser(transformedPosts);
+        const currentUser = getCurrentUser();
+        if (!currentUser) {
+          return transformedPosts;
+        }
+
+        return filterTimelinePostsForCurrentUser(transformedPosts, currentUser);
       }
     } catch {
       // Try the next endpoint candidate when one fails.
