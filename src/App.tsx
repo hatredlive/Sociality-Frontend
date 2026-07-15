@@ -7,6 +7,7 @@ import Profile from './pages/Profile';
 import FriendsProfile from './pages/FriendsProfile';
 import UpdateProfile from './pages/UpdateProfile';
 import AddPost from './pages/AddPost';
+import FollowList from './pages/FollowList';
 
 function App() {
   return (
@@ -18,6 +19,7 @@ function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/update-profile" element={<UpdateProfile />} />
         <Route path="/add-post" element={<AddPost />} />
+        <Route path="/follow-list" element={<FollowList />} />
         <Route path="/profile/:username" element={<FriendsProfile />} />
         <Route path="/" element={<Navigate to="/timeline" replace />} />
       </Routes>

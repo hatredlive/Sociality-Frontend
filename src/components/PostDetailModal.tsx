@@ -712,15 +712,6 @@ const PostDetailModal = ({
           className="absolute inset-x-0 bottom-0 z-[70] mx-auto w-[min(92vw,420px)] max-w-[420px] max-h-[calc(100vh-32px)] rounded-[20px] shadow-[0_24px_80px_rgba(0,0,0,0.45)] overflow-visible bg-[#0A0D12]"
           onClick={(e) => e.stopPropagation()}
         >
-          <button
-            type="button"
-            onClick={handleRequestClose}
-            className="absolute -top-8 right-6 z-[90] flex h-6 w-6 items-center justify-center rounded-full border-none bg-transparent p-0 text-[#FDFDFD] transition hover:scale-110"
-            aria-label="Close"
-          >
-            <img src={CloseIcon} alt="Close" className="h-6 w-6" />
-          </button>
-
           <div className="flex h-full flex-col overflow-hidden bg-[#0A0D12]">
             <div className="relative h-[min(30vh,220px)] w-full overflow-hidden bg-[#0F172A]">
               {activePost.imageUrl ? (
@@ -739,60 +730,70 @@ const PostDetailModal = ({
                 <p className="text-[16px] font-[700] leading-[30px] tracking-[-0.02em] text-[#FDFDFD]">
                   Comments
                 </p>
-                <div className="relative" ref={mobileCommentMenuRef}>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setIsMobileCommentMenuOpen((current) => !current);
-                    }}
-                    className="flex h-[38px] w-[38px] items-center justify-center rounded-[12px] bg-[#0A0D12] text-[24px] leading-[24px] text-[#FDFDFD] transition duration-200 hover:bg-[#111827]"
-                    aria-label="Open comment menu"
-                    aria-expanded={isMobileCommentMenuOpen}
+                    onClick={handleRequestClose}
+                    className="flex h-[38px] w-[38px] items-center justify-center rounded-[12px] bg-[#0A0D12] text-[#FDFDFD] transition duration-200 hover:bg-[#111827]"
+                    aria-label="Close"
                   >
-                    ···
+                    <img src={CloseIcon} alt="Close" className="h-5 w-5" />
                   </button>
-                  {isMobileCommentMenuOpen ? (
-                    <div className="absolute right-0 top-full z-[80] mt-2 min-w-[180px] overflow-hidden rounded-[16px] border border-[#181D27] bg-[#0A0D12] shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsMobileCommentMenuOpen(false);
-                          if (!activePost.username) return;
-                          onClose();
-                          navigate(`/profile/${activePost.username}`, {
-                            state: {
-                              profileUser: {
-                                id: 0,
-                                name: activePost.authorName,
-                                username: activePost.username,
-                                avatarUrl: activePost.authorAvatarUrl ?? null,
-                                isFollowedByMe: false,
+                  <div className="relative" ref={mobileCommentMenuRef}>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setIsMobileCommentMenuOpen((current) => !current);
+                      }}
+                      className="flex h-[38px] w-[38px] items-center justify-center rounded-[12px] bg-[#0A0D12] text-[24px] leading-[24px] text-[#FDFDFD] transition duration-200 hover:bg-[#111827]"
+                      aria-label="Open comment menu"
+                      aria-expanded={isMobileCommentMenuOpen}
+                    >
+                      ···
+                    </button>
+                    {isMobileCommentMenuOpen ? (
+                      <div className="absolute right-0 top-full z-[80] mt-2 min-w-[180px] overflow-hidden rounded-[16px] border border-[#181D27] bg-[#0A0D12] shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsMobileCommentMenuOpen(false);
+                            if (!activePost.username) return;
+                            onClose();
+                            navigate(`/profile/${activePost.username}`, {
+                              state: {
+                                profileUser: {
+                                  id: 0,
+                                  name: activePost.authorName,
+                                  username: activePost.username,
+                                  avatarUrl: activePost.authorAvatarUrl ?? null,
+                                  isFollowedByMe: false,
+                                },
                               },
-                            },
-                          });
-                        }}
-                        className="flex w-full items-center rounded-[10px] px-[10px] py-[8px] text-left text-[14px] font-[500] leading-[20px] text-[#FDFDFD] transition hover:text-[#7F51F9]"
-                      >
-                        Go to user's profile
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsMobileCommentMenuOpen(false);
-                          void handleDeletePost();
-                        }}
-                        disabled={!isOwnPost}
-                        className={`mt-[4px] flex w-full items-center rounded-[10px] px-[10px] py-[8px] text-left text-[14px] font-[500] leading-[20px] transition ${
-                          isOwnPost
-                            ? 'text-[#FDFDFD] hover:text-[#B41759]'
-                            : 'cursor-not-allowed text-[#7A7F87]'
-                        } ${isDeletingPost ? 'cursor-not-allowed opacity-70' : ''}`}
-                      >
-                        {isDeletingPost ? 'Deleting...' : 'Delete post'}
-                      </button>
-                    </div>
-                  ) : null}
+                            });
+                          }}
+                          className="flex w-full items-center rounded-[10px] px-[10px] py-[8px] text-left text-[14px] font-[500] leading-[20px] text-[#FDFDFD] transition hover:text-[#7F51F9]"
+                        >
+                          Go to user's profile
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsMobileCommentMenuOpen(false);
+                            void handleDeletePost();
+                          }}
+                          disabled={!isOwnPost}
+                          className={`mt-[4px] flex w-full items-center rounded-[10px] px-[10px] py-[8px] text-left text-[14px] font-[500] leading-[20px] transition ${
+                            isOwnPost
+                              ? 'text-[#FDFDFD] hover:text-[#B41759]'
+                              : 'cursor-not-allowed text-[#7A7F87]'
+                          } ${isDeletingPost ? 'cursor-not-allowed opacity-70' : ''}`}
+                        >
+                          {isDeletingPost ? 'Deleting...' : 'Delete post'}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
               </div>
 
@@ -1259,14 +1260,14 @@ const PostDetailModal = ({
                     setIsSharePopoverOpen((current) => !current);
                     setShareFeedback(null);
                   }}
-                  className="group flex flex-row items-center gap-[6px] rounded-full px-1 py-1 text-[#FDFDFD] transition-all duration-200 hover:text-[#7DD3FC] hover:shadow-[0_0_18px_rgba(125,211,252,0.45)] hover:scale-[1.04] active:scale-[0.97]"
+                  className="group/share flex flex-row items-center gap-[6px] rounded-full px-1 py-1 text-[#FDFDFD] transition-all duration-200 active:scale-[0.97]"
                 >
                   <img
                     src={ShareIcon}
                     alt="Share count"
-                    className="h-[24px] w-[24px] transition duration-200 group-hover:drop-shadow-[0_0_14px_rgba(125,211,252,0.7)]"
+                    className="h-[24px] w-[24px] transition-all duration-200 group-hover/share:scale-[1.06] group-hover/share:drop-shadow-[0_0_14px_rgba(125,211,252,0.7)]"
                   />
-                  <span className="text-[16px] font-[590] leading-[30px] tracking-[-0.02em] text-[#FDFDFD] transition duration-200 group-hover:text-[#7DD3FC]">
+                  <span className="text-[16px] font-[590] leading-[30px] tracking-[-0.02em] text-[#FDFDFD] transition duration-200 group-hover/share:text-[#7DD3FC]">
                     {visibleShareCount}
                   </span>
                 </button>

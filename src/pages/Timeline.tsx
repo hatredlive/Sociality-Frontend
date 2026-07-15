@@ -66,6 +66,11 @@ const Timeline = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showFloatingHeartPostId, setShowFloatingHeartPostId] = useState<number | null>(null);
   const [unlikeAnimatingPostId, setUnlikeAnimatingPostId] = useState<number | null>(null);
+  const [sharePopoverPostId, setSharePopoverPostId] = useState<number | null>(null);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [shareFeedbackPostId, setShareFeedbackPostId] = useState<number | null>(null);
+  const [isBottomNavVisible, setIsBottomNavVisible] = useState(true);
+  const lastScrollYRef = useRef(0);
   const isInitialLoadRef = useRef(true);
   const pendingSavesRef = useRef<Record<number, boolean>>({});
   const isLoggedIn = Boolean(currentUser);
@@ -79,6 +84,66 @@ const Timeline = () => {
     return false;
   };
 
+  const getShareUrl = (post: TimelinePost) => {
+    if (typeof window === 'undefined') {
+      return '';
+    }
+
+    return `${window.location.origin}/post/${post.id}`;
+  };
+
+  const handleCopyLink = async (post: TimelinePost) => {
+    const shareUrl = getShareUrl(post);
+
+    if (!shareUrl) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareFeedbackPostId(post.id);
+      setShareFeedback('Link copied');
+    } catch {
+      setShareFeedbackPostId(post.id);
+      setShareFeedback('Copy failed');
+    }
+  };
+
+  const handleSharePost = async (post: TimelinePost) => {
+    const shareUrl = getShareUrl(post);
+
+    if (!shareUrl) {
+      return;
+    }
+
+    if (typeof navigator !== 'undefined' && 'share' in navigator) {
+      try {
+        await navigator.share({
+          title: 'NexConnect',
+          text: post.caption || 'Check this post on NexConnect',
+          url: shareUrl,
+        });
+        setShareFeedbackPostId(post.id);
+        setShareFeedback('Shared');
+      } catch {
+        await handleCopyLink(post);
+      }
+    } else {
+      await handleCopyLink(post);
+    }
+  };
+
+  const toggleSharePopover = (post: TimelinePost) => {
+    if (showGuestToast()) return;
+
+    setSharePopoverPostId((current) => (current === post.id ? null : post.id));
+    setShareFeedback(null);
+    setShareFeedbackPostId(null);
+  };
+
+  const getVisibleShareCount = (post: TimelinePost) =>
+    Math.max(post.shareCount ?? 0, post.likeCount ?? 0);
+
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 768px)');
     const update = () => setIsMobile(mq.matches);
@@ -87,6 +152,45 @@ const Timeline = () => {
     mq.addEventListener('change', update);
     return () => mq.removeEventListener('change', update);
   }, []);
+
+  useEffect(() => {
+    if (!sharePopoverPostId) {
+      return;
+    }
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-share-popover]')) {
+        return;
+      }
+
+      setSharePopoverPostId(null);
+      setShareFeedback(null);
+      setShareFeedbackPostId(null);
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+    };
+  }, [sharePopoverPostId]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+      const isScrollingDown = currentScrollY > lastScrollYRef.current;
+      const shouldShow = !isScrollingDown || currentScrollY <= 24;
+
+      if (shouldShow !== isBottomNavVisible) {
+        setIsBottomNavVisible(shouldShow);
+      }
+
+      lastScrollYRef.current = currentScrollY;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [isBottomNavVisible]);
 
   const handleToggleLike = async (postId: number) => {
     if (showGuestToast()) return;
@@ -1135,20 +1239,56 @@ const Timeline = () => {
                         {post.commentCount}
                       </span>
                     </button>
-                    <button
-                      type="button"
-                      aria-disabled={!canInteractWithFeed}
-                      onClick={() => {
-                        if (showGuestToast()) return;
-                        openLikesModal(post);
-                      }}
-                      className={`flex items-center gap-[6px] text-[#FDFDFD] transition hover:text-[#7F51F9] ${!canInteractWithFeed ? 'cursor-not-allowed opacity-60' : ''}`}
-                    >
-                      <img src={ShareIcon} alt="Share" className="h-[24px] w-[24px]" />
-                      <span className="text-[16px] font-[590] leading-[30px] tracking-[-0.02em] text-[#FDFDFD]">
-                        {post.likeCount}
-                      </span>
-                    </button>
+                    <div className="relative" data-share-popover>
+                      <button
+                        type="button"
+                        aria-disabled={!canInteractWithFeed}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggleSharePopover(post);
+                        }}
+                        className={`group/share flex items-center gap-[6px] rounded-full px-1 py-1 text-[#FDFDFD] transition-all duration-200 active:scale-[0.97] ${!canInteractWithFeed ? 'cursor-not-allowed opacity-60' : ''}`}
+                      >
+                        <img
+                          src={ShareIcon}
+                          alt="Share"
+                          className="h-[24px] w-[24px] transition-all duration-200 group-hover/share:scale-[1.06] group-hover/share:drop-shadow-[0_0_14px_rgba(125,211,252,0.7)]"
+                        />
+                        <span className="text-[16px] font-[590] leading-[30px] tracking-[-0.02em] text-[#FDFDFD] transition duration-200 group-hover/share:text-[#7DD3FC]">
+                          {getVisibleShareCount(post)}
+                        </span>
+                      </button>
+
+                      {sharePopoverPostId === post.id ? (
+                        <div className="absolute bottom-full left-0 z-[80] mb-2 min-w-[160px] rounded-[16px] border border-[#181D27] bg-[#0A0D12] p-[8px] shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void handleCopyLink(post);
+                            }}
+                            className="flex w-full items-center rounded-[10px] px-[10px] py-[8px] text-left text-[14px] font-[500] leading-[20px] text-[#FDFDFD] transition hover:text-[#7F51F9]"
+                          >
+                            Copy link
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void handleSharePost(post);
+                            }}
+                            className="mt-[4px] flex w-full items-center rounded-[10px] px-[10px] py-[8px] text-left text-[14px] font-[500] leading-[20px] text-[#FDFDFD] transition hover:text-[#7F51F9]"
+                          >
+                            Share
+                          </button>
+                          {shareFeedbackPostId === post.id && shareFeedback ? (
+                            <p className="mt-[6px] px-[10px] text-[12px] font-[500] text-[#7DD3FC]">
+                              {shareFeedback}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
                   <button
                     type="button"
@@ -1178,7 +1318,10 @@ const Timeline = () => {
                   <button
                     type="button"
                     aria-disabled={!canInteractWithFeed}
-                    onClick={() => showGuestToast()}
+                    onClick={() => {
+                      if (showGuestToast()) return;
+                      openPostModal(post);
+                    }}
                     className={`text-[16px] font-[590] leading-[30px] tracking-[-0.02em] transition-all duration-300 ${!canInteractWithFeed ? 'cursor-not-allowed opacity-50' : ''}`}
                   >
                     <span
@@ -1328,7 +1471,9 @@ const Timeline = () => {
         onOpenLikesModal={openLikesModal}
       />
 
-      <nav className="fixed bottom-[32px] left-1/2 z-40 flex h-[80px] w-[360px] -translate-x-1/2 items-center justify-center gap-[45px] rounded-full border border-[#181D27] bg-[#0A0D12] px-[24px] py-0 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+      <nav
+        className={`fixed bottom-[32px] left-1/2 z-40 flex h-[80px] w-[360px] -translate-x-1/2 items-center justify-center gap-[45px] rounded-full border border-[#181D27] bg-[#0A0D12] px-[24px] py-0 shadow-[0_20px_60px_rgba(0,0,0,0.45)] transition-all duration-300 ${isBottomNavVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-[120%] opacity-0'}`}
+      >
         <button
           type="button"
           onClick={() => navigate('/timeline')}

@@ -68,6 +68,8 @@ const Profile = () => {
   const [activePost, setActivePost] = useState<TimelinePost | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [hasLoadedPosts, setHasLoadedPosts] = useState(false);
+  const [isBottomNavVisible, setIsBottomNavVisible] = useState(true);
+  const lastScrollYRef = useRef(0);
   const hasLoadedPostsRef = useRef(false);
   const pendingRequestsRef = useRef<Record<number, boolean>>({});
   const isLoggedIn = Boolean(currentUser);
@@ -77,6 +79,23 @@ const Profile = () => {
       navigate('/login');
     }
   }, [currentUser, navigate]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+      const isScrollingDown = currentScrollY > lastScrollYRef.current;
+      const shouldShow = !isScrollingDown || currentScrollY <= 24;
+
+      if (shouldShow !== isBottomNavVisible) {
+        setIsBottomNavVisible(shouldShow);
+      }
+
+      lastScrollYRef.current = currentScrollY;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [isBottomNavVisible]);
 
   useEffect(() => {
     if (!searchQuery.trim()) {
@@ -996,24 +1015,32 @@ const Profile = () => {
                   Post
                 </span>
               </div>
-              <div className="flex flex-1 flex-col items-center">
+              <button
+                type="button"
+                onClick={() => navigate('/follow-list', { state: { mode: 'followers' } })}
+                className="flex flex-1 flex-col items-center transition hover:text-[#6936F2]"
+              >
                 <AnimatedOdometer
                   value={followersCount}
-                  className="text-[20px] font-[700] leading-[34px] tracking-[-0.02em] text-[#FDFDFD]"
+                  className="text-[20px] font-[700] leading-[34px] tracking-[-0.02em] text-[#FDFDFD] transition hover:text-[#6936F2]"
                 />
-                <span className="text-[14px] font-[400] leading-[24px] tracking-[-0.02em] text-[#A4A7AE]">
+                <span className="text-[14px] font-[400] leading-[24px] tracking-[-0.02em] text-[#A4A7AE] transition hover:text-[#6936F2]">
                   Followers
                 </span>
-              </div>
-              <div className="flex flex-1 flex-col items-center">
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/follow-list', { state: { mode: 'following' } })}
+                className="flex flex-1 flex-col items-center transition hover:text-[#6936F2]"
+              >
                 <AnimatedOdometer
                   value={followingCount}
-                  className="text-[20px] font-[700] leading-[34px] tracking-[-0.02em] text-[#FDFDFD]"
+                  className="text-[20px] font-[700] leading-[34px] tracking-[-0.02em] text-[#FDFDFD] transition hover:text-[#6936F2]"
                 />
-                <span className="text-[14px] font-[400] leading-[24px] tracking-[-0.02em] text-[#A4A7AE]">
+                <span className="text-[14px] font-[400] leading-[24px] tracking-[-0.02em] text-[#A4A7AE] transition hover:text-[#6936F2]">
                   Following
                 </span>
-              </div>
+              </button>
               <div className="flex flex-1 flex-col items-center">
                 <AnimatedOdometer
                   value={likesCount}
@@ -1164,7 +1191,9 @@ const Profile = () => {
         onToggleSave={handleToggleSave}
       />
 
-      <nav className="fixed bottom-[32px] left-1/2 z-40 flex h-[80px] w-[360px] -translate-x-1/2 items-center justify-center gap-[45px] rounded-full border border-[#181D27] bg-[#0A0D12] px-[24px] py-0 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+      <nav
+        className={`fixed bottom-[32px] left-1/2 z-40 flex h-[80px] w-[360px] -translate-x-1/2 items-center justify-center gap-[45px] rounded-full border border-[#181D27] bg-[#0A0D12] px-[24px] py-0 shadow-[0_20px_60px_rgba(0,0,0,0.45)] transition-all duration-300 ${isBottomNavVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-[120%] opacity-0'}`}
+      >
         <button
           type="button"
           onClick={() => navigate('/timeline')}

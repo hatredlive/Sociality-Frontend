@@ -912,6 +912,52 @@ export const syncFollowStateFromServer = async (
   return null;
 };
 
+export const fetchMyFollowers = async (): Promise<SearchUserResult[]> => {
+  const followRelationships = getStoredFollowRelationships();
+
+  const endpointCandidates = ['/me/followers', '/followers/me', '/me/followers?page=1&limit=50'];
+
+  for (const endpoint of endpointCandidates) {
+    try {
+      const response = await api.get(endpoint, { params: { page: 1, limit: 50 } });
+      const source = extractCollection(response?.data);
+
+      if (Array.isArray(source)) {
+        return source.map((user) =>
+          buildSearchUserResult(user as Record<string, unknown>, followRelationships)
+        );
+      }
+    } catch {
+      // Try the next endpoint candidate.
+    }
+  }
+
+  return [];
+};
+
+export const fetchMyFollowing = async (): Promise<SearchUserResult[]> => {
+  const followRelationships = getStoredFollowRelationships();
+
+  const endpointCandidates = ['/me/following', '/following/me', '/me/following?page=1&limit=50'];
+
+  for (const endpoint of endpointCandidates) {
+    try {
+      const response = await api.get(endpoint, { params: { page: 1, limit: 50 } });
+      const source = extractCollection(response?.data);
+
+      if (Array.isArray(source)) {
+        return source.map((user) =>
+          buildSearchUserResult(user as Record<string, unknown>, followRelationships)
+        );
+      }
+    } catch {
+      // Try the next endpoint candidate.
+    }
+  }
+
+  return [];
+};
+
 export const searchUsers = async (query: string): Promise<SearchUserResult[]> => {
   const normalizedQuery = query.trim();
   if (!normalizedQuery) return [];
@@ -1711,8 +1757,30 @@ export const fetchMyPosts = async (): Promise<TimelinePost[]> => {
   return [];
 };
 
+const filterTimelinePostsForCurrentUser = (posts: TimelinePost[]): TimelinePost[] => {
+  if (typeof window === 'undefined') return posts;
+
+  const currentUser = getCurrentUser();
+  if (!currentUser) return [];
+
+  const currentUsername = currentUser.username?.trim().toLowerCase();
+  const followedUsernames = new Set(
+    Object.values(getStoredFollowRelationships())
+      .filter((relationship) => relationship.isFollowing)
+      .map((relationship) => relationship.username?.trim().toLowerCase())
+      .filter((value): value is string => Boolean(value))
+  );
+
+  return posts.filter((post) => {
+    const username = post.username?.trim().toLowerCase();
+    if (!username) return false;
+    if (currentUsername && username === currentUsername) return true;
+    return followedUsernames.has(username);
+  });
+};
+
 export const fetchTimelinePosts = async (): Promise<TimelinePost[]> => {
-  const endpointCandidates = ['/posts?page=1&limit=20', '/feed', '/posts'];
+  const endpointCandidates = ['/feed?page=1&limit=20', '/feed', '/posts?page=1&limit=20', '/posts'];
 
   for (const endpoint of endpointCandidates) {
     try {
@@ -1720,13 +1788,15 @@ export const fetchTimelinePosts = async (): Promise<TimelinePost[]> => {
       const source = extractPostsSource(response?.data);
 
       if (Array.isArray(source) && source.length > 0) {
-        return source.map((post: unknown, index: number) => {
+        const transformedPosts = source.map((post: unknown, index: number) => {
           if (post && typeof post === 'object') {
             return transformTimelinePost(post as Record<string, unknown>, index);
           }
 
           return transformTimelinePost({}, index);
         });
+
+        return filterTimelinePostsForCurrentUser(transformedPosts);
       }
     } catch {
       // Try the next endpoint candidate when one fails.

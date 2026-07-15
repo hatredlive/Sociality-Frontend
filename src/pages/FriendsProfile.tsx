@@ -80,6 +80,8 @@ const FriendsProfile = () => {
   const [activePost, setActivePost] = useState<TimelinePost | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isBottomNavVisible, setIsBottomNavVisible] = useState(true);
+  const lastScrollYRef = useRef(0);
   const pendingSaveRequestsRef = useRef<Record<number, boolean>>({});
 
   useEffect(() => {
@@ -88,6 +90,23 @@ const FriendsProfile = () => {
       return;
     }
   }, [currentUser, navigate]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+      const isScrollingDown = currentScrollY > lastScrollYRef.current;
+      const shouldShow = !isScrollingDown || currentScrollY <= 24;
+
+      if (shouldShow !== isBottomNavVisible) {
+        setIsBottomNavVisible(shouldShow);
+      }
+
+      lastScrollYRef.current = currentScrollY;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [isBottomNavVisible]);
 
   useEffect(() => {
     if (!username) {
@@ -975,7 +994,9 @@ const FriendsProfile = () => {
         onToggleSave={handleToggleSave}
       />
 
-      <nav className="fixed bottom-[32px] left-1/2 z-40 flex h-[80px] w-[360px] -translate-x-1/2 items-center justify-center gap-[45px] rounded-full border border-[#181D27] bg-[#0A0D12] px-[24px] py-0 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+      <nav
+        className={`fixed bottom-[32px] left-1/2 z-40 flex h-[80px] w-[360px] -translate-x-1/2 items-center justify-center gap-[45px] rounded-full border border-[#181D27] bg-[#0A0D12] px-[24px] py-0 shadow-[0_20px_60px_rgba(0,0,0,0.45)] transition-all duration-300 ${isBottomNavVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-[120%] opacity-0'}`}
+      >
         <button
           type="button"
           onClick={() => navigate('/timeline')}
